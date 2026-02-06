@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>TITAN_OMEGA // SINGULARITY</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@200;400;600;800&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* * --------------------------------------------------------------------------
+         * TITAN VISUAL STYLEGUIDE // OMEGA TIER
+         * --------------------------------------------------------------------------
+         */
+        :root {
+            /* PALETTE */
+            --void: #000000;
+            --carbon: #080808;
+            --tungsten: #141414;
+            
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff0055;
+            --neon-amber: #ffae00;
+            --neon-acid: #ccff00;
+            
+            /* INTERFACE */
+            --glass-low: rgba(10, 10, 10, 0.6);
+            --glass-high: rgba(20, 20, 20, 0.9);
+            --border-dim: rgba(255, 255, 255, 0.08);
+            --border-lit: rgba(0, 243, 255, 0.3);
+            
+            /* METRICS */
+            --header-h: 70px;
+            --ease-elastic: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+            --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* RESET */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; user-select: none; }
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        body {
+            margin: 0; padding: 0;
+            background: var(--void);
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100dvh; width: 100vw;
+            cursor: crosshair;
+        }
+
+        /* * --------------------------------------------------------------------------
+         * VFX LAYERS
+         * --------------------------------------------------------------------------
+         */
+        #canvas-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        
+        .scanlines {
+            position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1));
+            background-size: 100% 4px;
+            opacity: 0.3;
+        }
+
+        .vignette {
+            position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+            background: radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.8) 100%);
+        }
+
+        /* * --------------------------------------------------------------------------
+         * BOOT SEQUENCE (BIOS)
+         * --------------------------------------------------------------------------
+         */
+        #bios-layer {
+            position: fixed; inset: 0; z-index: 5000;
+            background: var(--void);
+            padding: 40px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px; color: var(--neon-cyan);
+            display: flex; flex-direction: column; justify-content: flex-end;
+        }
+        .bios-line { margin: 2px 0; opacity: 0.8; text-shadow: 0 0 5px var(--neon-cyan); }
+        .bios-highlight { color: #fff; font-weight: 800; }
+        .bios-error { color: var(--neon-magenta); }
+        .bios-success { color: var(--neon-acid); }
+
+        /* * --------------------------------------------------------------------------
+         * AUTHENTICATION (THE GATE)
+         * --------------------------------------------------------------------------
+         */
+        #auth-layer {
+            position: fixed; inset: 0; z-index: 4000;
+            background: var(--void);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: transform 1s var(--ease-expo), opacity 0.5s ease;
+        }
+        #auth-layer.unlocked { transform: scale(1.1); opacity: 0; pointer-events: none; }
+
+        .gate-construct {
+            width: 200px; height: 200px; position: relative;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 60px;
+        }
+
+        .gate-ring {
+            position: absolute; inset: 0; border-radius: 50%;
+            border: 1px solid #222;
+        }
+        .gate-ring:nth-child(1) { width: 100%; height: 100%; border-color: var(--neon-cyan); animation: spin 10s linear infinite; border-style: dashed; opacity: 0.3; }
+        .gate-ring:nth-child(2) { width: 70%; height: 70%; border-color: var(--neon-magenta); animation: spin 5s linear infinite reverse; opacity: 0.5; }
+        .gate-ring:nth-child(3) { width: 40%; height: 40%; background: #fff; opacity: 0.1; }
+
+        .pass-grid { display: flex; gap: 15px; margin-bottom: 30px; }
+        .pass-cell {
+            width: 14px; height: 14px; transform: rotate(45deg);
+            border: 1px solid #333; background: #000;
+            transition: all 0.2s var(--ease-elastic);
+        }
+        .pass-cell.active { 
+            background: var(--neon-cyan); border-color: #fff;
+            box-shadow: 0 0 15px var(--neon-cyan); transform: rotate(45deg) scale(1.3);
+        }
+        .pass-cell.error { background: var(--neon-magenta); border-color: var(--neon-magenta); box-shadow: 0 0 20px var(--neon-magenta); }
+
+        .keyboard-trap { position: absolute; opacity: 0; top: 0; height: 100%; width: 100%; }
+
+        /* * --------------------------------------------------------------------------
+         * OS HUD (MAIN INTERFACE)
+         * --------------------------------------------------------------------------
+         */
+        #os-layer {
+            position: absolute; inset: 0; z-index: 100;
+            display: flex; flex-direction: column;
+            opacity: 0; pointer-events: none;
+            transition: opacity 2s ease 0.5s;
+        }
+        #os-layer.online { opacity: 1; pointer-events: auto; }
+
+        .top-bar {
+            height: var(--header-h); padding: 0 24px;
+            display: flex; align-items: center; justify-content: space-between;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            border-bottom: 1px solid var(--border-dim);
+            backdrop-filter: blur(5px);
+        }
+
+        .brand-unit h1 {
+            font-family: 'Orbitron', sans-serif; font-size: 24px; margin: 0;
+            background: linear-gradient(90deg, #fff, #888); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .brand-unit span { font-size: 9px; letter-spacing: 4px; color: var(--neon-cyan); }
+
+        /* SYSTEM MONITOR */
+        .sys-mon { display: flex; gap: 10px; }
+        .graph-box {
+            width: 60px; height: 30px; background: rgba(255,255,255,0.03);
+            border: 1px solid #222; position: relative; overflow: hidden;
+        }
+        .graph-line {
+            position: absolute; bottom: 0; left: 0; width: 100%; background: var(--neon-acid);
+            opacity: 0.5; transition: height 0.2s;
+        }
+
+        /* MAIN CONTENT AREA */
+        .viewport { position: relative; flex: 1; overflow: hidden; }
+
+        /* RADAR VIEW */
+        #view-radar {
+            position: absolute; inset: 0; overflow-y: auto; padding: 24px;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px; align-content: start;
+            transition: 0.5s ease;
+        }
+
+        .node-card {
+            background: var(--glass-low); border: 1px solid var(--border-dim);
+            padding: 20px; border-radius: 4px; cursor: pointer;
+            position: relative; overflow: hidden; transition: 0.3s;
+        }
+        .node-card::before {
+            content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+            background: var(--neon-cyan); transform: scaleY(0); transition: 0.3s;
+        }
+        .node-card:hover { border-color: var(--border-lit); background: var(--glass-high); }
+        .node-card:hover::before { transform: scaleY(1); }
+
+        .node-header { display: flex; align-items: center; gap: 15px; margin-bottom: 10px; }
+        .node-avatar {
+            width: 40px; height: 40px; background: #111; border: 1px solid #333;
+            display: grid; place-items: center; font-family: 'Orbitron'; font-size: 14px;
+        }
+        .node-meta h3 { margin: 0; font-size: 16px; color: #fff; }
+        .node-meta span { font-size: 10px; color: #666; font-family: 'JetBrains Mono'; }
+
+        /* TUNNEL VIEW (CHAT) */
+        #view-tunnel {
+            position: absolute; inset: 0; background: var(--void);
+            display: flex; flex-direction: column;
+            transform: translateX(110%); transition: transform 0.6s var(--ease-expo);
+            z-index: 50;
+        }
+        #view-tunnel.active { transform: translateX(0); }
+
+        .tnl-header {
+            padding: 15px 20px; border-bottom: 1px solid #222;
+            display: flex; align-items: center; gap: 20px;
+            background: rgba(5,5,5,0.95);
+        }
+        .btn-ret {
+            background: transparent; border: 1px solid #333; color: #fff;
+            width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+        }
+
+        .feed {
+            flex: 1; overflow-y: auto; padding: 20px;
+            display: flex; flex-direction: column; gap: 16px;
+        }
+
+        .pkt { max-width: 80%; padding: 12px 18px; font-size: 14px; line-height: 1.5; border-radius: 12px; position: relative; animation: slideIn 0.3s var(--ease-expo); }
+        .pkt.mine { align-self: flex-end; background: var(--neon-cyan); color: #000; border-bottom-right-radius: 2px; }
+        .pkt.theirs { align-self: flex-start; background: #1a1a1a; border: 1px solid #333; border-bottom-left-radius: 2px; color: #ddd; }
+        .pkt-img { max-width: 100%; border-radius: 8px; margin-top: 5px; border: 1px solid rgba(0,0,0,0.2); }
+
+        .input-deck {
+            padding: 15px 20px; border-top: 1px solid #222; background: #080808;
+            display: flex; gap: 10px;
+        }
+        .txt-in {
+            flex: 1; background: #111; border: 1px solid #333; color: #fff;
+            padding: 12px 20px; border-radius: 30px; font-family: 'Rajdhani'; font-size: 16px;
+        }
+        .txt-in:focus { border-color: var(--neon-cyan); box-shadow: 0 0 10px rgba(0,243,255,0.1); }
+        
+        /* * --------------------------------------------------------------------------
+         * ANIMATIONS
+         * --------------------------------------------------------------------------
+         */
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .glitch { animation: glitch 0.2s cubic-bezier(.25, .46, .45, .94) both infinite; }
+        @keyframes glitch { 0% { transform: translate(0) } 20% { transform: translate(-2px, 2px) } 40% { transform: translate(-2px, -2px) } 60% { transform: translate(2px, 2px) } 80% { transform: translate(2px, -2px) } 100% { transform: translate(0) } }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas-layer"></canvas>
+    <div class="scanlines"></div>
+    <div class="vignette"></div>
+
+    <div id="bios-layer"></div>
+
+    <div id="auth-layer" class="hidden">
+        <div class="gate-construct">
+            <div class="gate-ring"></div>
+            <div class="gate-ring"></div>
+            <div class="gate-ring"></div>
+            <div style="font-family: 'Orbitron'; font-size: 32px; font-weight: 900; letter-spacing: -2px;">Ω</div>
+        </div>
+        
+        <div class="pass-grid" id="pin-display">
+            <div class="pass-cell"></div><div class="pass-cell"></div><div class="pass-cell"></div>
+            <div class="pass-cell"></div><div class="pass-cell"></div><div class="pass-cell"></div>
+        </div>
+        
+        <div style="text-align: center;">
+            <div style="font-family: 'Orbitron'; font-size: 12px; letter-spacing: 4px; margin-bottom: 5px;">CLASSIFIED ACCESS</div>
+            <div style="font-family: 'JetBrains Mono'; font-size: 9px; color: #555;">ID: 183518 // OMEGA_LEVEL</div>
+        </div>
+        <input type="tel" id="ghost-input" class="keyboard-trap" maxlength="6" autocomplete="off">
+    </div>
+
+    <div id="os-layer">
+        <div class="top-bar">
+            <div class="brand-unit">
+                <h1>TITAN</h1>
+                <span>OMEGA SINGULARITY</span>
+            </div>
+            <div class="sys-mon">
+                <div class="graph-box"><div class="graph-line" id="cpu-graph"></div></div>
+                <div class="graph-box"><div class="graph-line" id="net-graph" style="background:var(--neon-cyan)"></div></div>
+            </div>
+        </div>
+
+        <div class="viewport">
+            <div id="view-radar"></div>
+            
+            <div id="view-tunnel">
+                <div class="tnl-header">
+                    <button class="btn-ret" id="btn-close-tnl">←</button>
+                    <div>
+                        <h2 id="tnl-name" style="margin:0; font-family:'Orbitron'; font-size:16px;">TARGET</h2>
+                        <span style="font-size:10px; color:var(--neon-cyan); font-family:'JetBrains Mono'">E2E ENCRYPTED</span>
+                    </div>
+                </div>
+                
+                <div class="feed" id="msg-feed"></div>
+                
+                <div class="input-deck">
+                    <input type="text" id="msg-in" class="txt-in" placeholder="Transmit packet..." autocomplete="off">
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/**
+ * TITAN OMEGA // SINGULARITY KERNEL
+ * -----------------------------------------------------------
+ * A procedural single-file operating system simulation.
+ * * MODULES:
+ * 1. CORE: Bootloader, State, Utils
+ * 2. SONIC: WebAudio Synthesizer
+ * 3. VORTEX: Canvas Particle Engine
+ * 4. MESH: GunJS Network Layer
+ * 5. UI: DOM Manipulation
+ * * 2026 // TITAN CORP
+ */
+
+"use strict";
+
+// --- SYSTEM CONSTANTS ---
+const SYS = {
+    PIN: "183518",
+    RELAYS: ['https://gun-manhattan.herokuapp.com/gun'],
+    ID: 'OMEGA-' + Math.random().toString(36).substr(2, 6).toUpperCase(),
+    COLOR: `hsl(${Math.floor(Math.random()*360)}, 100%, 50%)`
+};
+
+// --- UTILS ---
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+const rng = (min, max) => Math.random() * (max - min) + min;
+
+/**
+ * MODULE: SONIC CORE
+ * A procedural modular synthesizer.
+ */
+class SonicCore {
+    constructor() {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.3;
+        this.master.connect(this.ctx.destination);
+        this.enabled = false;
+    }
+
+    resume() { if(this.ctx.state === 'suspended') this.ctx.resume(); this.enabled = true; }
+
+    // Oscillator Factory
+    playTone(freq, type, dur, vol=1, slide=0) {
+        if(!this.enabled) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if(slide) osc.frequency.exponentialRampToValueAtTime(freq + slide, this.ctx.currentTime + dur);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1000, this.ctx.currentTime);
+
+        gain.gain.setValueAtTime(0, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(vol, this.ctx.currentTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.master);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + dur);
+    }
+
+    // SFX Presets
+    sfxType() { this.playTone(800 + rng(-50, 50), 'triangle', 0.05, 0.5); }
+    sfxBoot() { 
+        [110, 220, 440, 880].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.3, 0.3), i*100));
+    }
+    sfxEnter() { this.playTone(150, 'sawtooth', 0.1, 0.4); }
+    sfxAccess() { 
+        this.playTone(400, 'sine', 0.2); 
+        setTimeout(() => this.playTone(800, 'sine', 0.6), 100);
+    }
+    sfxDeny() { 
+        this.playTone(100, 'sawtooth', 0.3, 0.8, -50); 
+        this.playTone(105, 'sawtooth', 0.3, 0.8, -50); 
+    }
+    sfxMsg() { 
+        this.playTone(1200, 'sine', 0.1, 0.5);
+        setTimeout(() => this.playTone(2000, 'sine', 0.3, 0.3), 50);
+    }
+}
+
+/**
+ * MODULE: VORTEX ENGINE
+ * Canvas particle physics system.
+ */
+class VortexEngine {
+    constructor() {
+        this.canvas = $('canvas-layer');
+        this.ctx = this.canvas.getContext('2d');
+        this.particles = [];
+        this.mouse = { x: -1000, y: -1000 };
+        
+        window.onresize = () => this.resize();
+        window.onmousemove = (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; };
+        window.ontouchmove = (e) => { this.mouse.x = e.touches[0].clientX; this.mouse.y = e.touches[0].clientY; };
+        
+        this.resize();
+        this.init();
+        this.loop();
+    }
+
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+    }
+
+    init() {
+        const count = window.innerWidth < 600 ? 50 : 120;
+        for(let i=0; i<count; i++) {
+            this.particles.push({
+                x: Math.random() * this.canvas.width,
+                y: Math.random() * this.canvas.height,
+                vx: (Math.random() - 0.5) * 0.5,
+                vy: (Math.random() - 0.5) * 0.5,
+                size: Math.random() * 2,
+                c: Math.random() > 0.9 ? '#00f3ff' : '#222'
+            });
+        }
+    }
+
+    loop() {
+        // Clear with trails
+        this.ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        this.particles.forEach((p, i) => {
+            // Physics
+            p.x += p.vx;
+            p.y += p.vy;
+
+            // Walls
+            if(p.x < 0 || p.x > this.canvas.width) p.vx *= -1;
+            if(p.y < 0 || p.y > this.canvas.height) p.vy *= -1;
+
+            // Mouse Repulsion
+            const dx = this.mouse.x - p.x;
+            const dy = this.mouse.y - p.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if(dist < 150) {
+                p.x -= dx * 0.02;
+                p.y -= dy * 0.02;
+            }
+
+            // Draw Point
+            this.ctx.fillStyle = p.c;
+            this.ctx.beginPath();
+            this.ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+            this.ctx.fill();
+
+            // Draw Lines
+            for(let j = i+1; j < this.particles.length; j++) {
+                const p2 = this.particles[j];
+                const lx = p.x - p2.x;
+                const ly = p.y - p2.y;
+                const lDist = Math.sqrt(lx*lx + ly*ly);
+                
+                if(lDist < 100) {
+                    this.ctx.strokeStyle = `rgba(0, 243, 255, ${1 - lDist/100})`;
+                    this.ctx.lineWidth = 0.5;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(p.x, p.y);
+                    this.ctx.lineTo(p2.x, p2.y);
+                    this.ctx.stroke();
+                }
+            }
+        });
+
+        requestAnimationFrame(() => this.loop());
+    }
+}
+
+/**
+ * MODULE: TITAN OS KERNEL
+ * Main application logic.
+ */
+class TitanOS {
+    constructor() {
+        this.audio = new SonicCore();
+        this.gfx = new VortexEngine();
+        this.gun = Gun(SYS.RELAYS);
+        this.activePeer = null;
+        
+        this.bootSequence();
+    }
+
+    // --- STAGE 1: BIOS ---
+    async bootSequence() {
+        const bios = $('bios-layer');
+        const log = (msg, type='neutral') => {
+            const l = document.createElement('div');
+            l.className = 'bios-line';
+            if(type==='err') l.classList.add('bios-error');
+            if(type==='suc') l.classList.add('bios-success');
+            l.innerHTML = `> ${msg}`;
+            bios.appendChild(l);
+            this.audio.sfxType();
+            window.scrollTo(0, document.body.scrollHeight);
+        };
+
+        await wait(500);
+        log("TITAN_BIOS_V10.2 INITIALIZING...");
+        await wait(400);
+        log("MEM_CHECK: 64TB OK", 'suc');
+        await wait(200);
+        log("MOUNTING_VIRTUAL_VOLUMES...");
+        await wait(600);
+        log("LOADING_VORTEX_ENGINE...", 'suc');
+        await wait(300);
+        log("ESTABLISHING_SECURE_HANDSHAKE...");
+        
+        // Fake heavy load
+        for(let i=0; i<3; i++) {
+            await wait(100);
+            log(`.. MODULE_LOAD_0${i} OK`);
+        }
+        
+        await wait(500);
+        log("SYSTEM_READY.", 'suc');
+        await wait(800);
+        
+        bios.style.display = 'none';
+        $('auth-layer').classList.remove('hidden');
+        this.initAuth();
+    }
+
+    // --- STAGE 2: AUTH ---
+    initAuth() {
+        const input = $('ghost-input');
+        const dots = document.querySelectorAll('.pass-cell');
+        const gate = document.querySelector('.gate-construct');
+
+        document.body.onclick = () => {
+            this.audio.resume();
+            if(!$('auth-layer').classList.contains('unlocked')) input.focus();
+        };
+
+        input.oninput = (e) => {
+            const val = e.target.value;
+            this.audio.sfxEnter();
+
+            dots.forEach((d, i) => {
+                if(i < val.length) d.classList.add('active');
+                else d.classList.remove('active');
+            });
+
+            if(val.length === 6) {
+                if(val === SYS.PIN) {
+                    this.grantAccess();
+                } else {
+                    this.denyAccess();
+                }
+            }
+        };
+    }
+
+    grantAccess() {
+        this.audio.sfxAccess();
+        $('auth-layer').classList.add('unlocked');
+        $('os-layer').classList.add('online');
+        this.startSystem();
+    }
+
+    denyAccess() {
+        this.audio.sfxDeny();
+        const dots = document.querySelectorAll('.pass-cell');
+        dots.forEach(d => d.classList.add('error'));
+        document.body.classList.add('glitch');
+        
+        setTimeout(() => {
+            $('ghost-input').value = '';
+            dots.forEach(d => {
+                d.classList.remove('active');
+                d.classList.remove('error');
+            });
+            document.body.classList.remove('glitch');
+        }, 500);
+    }
+
+    // --- STAGE 3: SYSTEM RUNTIME ---
+    startSystem() {
+        this.startMonitors();
+        this.joinMesh();
+    }
+
+    startMonitors() {
+        // CPU Monitor
+        setInterval(() => {
+            const h = Math.random() * 100;
+            $('cpu-graph').style.height = h + '%';
+            $('cpu-graph').style.background = h > 90 ? 'var(--neon-magenta)' : 'var(--neon-acid)';
+        }, 500);
+
+        // Network Monitor
+        setInterval(() => {
+            const h = Math.random() * 100;
+            $('net-graph').style.height = h + '%';
+        }, 200);
+    }
+
+    // --- STAGE 4: MESH NETWORKING ---
+    joinMesh() {
+        const mesh = this.gun.get('TITAN_OMEGA_NET');
+        
+        // Announce Self
+        setInterval(() => {
+            mesh.get('peers').get(SYS.ID).put({
+                id: SYS.ID,
+                seen: Date.now(),
+                type: 'OMEGA_UNIT'
+            });
+        }, 2000);
+
+        // Discovery
+        mesh.get('peers').map().on((data, id) => {
+            if(!data || id === SYS.ID || (Date.now() - data.seen > 10000)) return;
+            this.renderNode(data);
+        });
+    }
+
+    renderNode(data) {
+        if($('node-'+data.id)) return; // Exists
+
+        const grid = $('view-radar');
+        const card = document.createElement('div');
+        card.id = 'node-'+data.id;
+        card.className = 'node-card';
+        card.innerHTML = `
+            <div class="node-header">
+                <div class="node-avatar">${data.id.substr(0,2)}</div>
+                <div class="node-meta">
+                    <h3>${data.id}</h3>
+                    <span>SIGNAL: OPTIMAL</span>
+                </div>
+            </div>
+            <div style="font-size:10px; color:#aaa;">STATUS: ACTIVE // ENCRYPTED</div>
+        `;
+        
+        card.onclick = () => this.openTunnel(data.id);
+        grid.appendChild(card);
+        this.audio.sfxEnter(); // Subtle blip for new peer
+    }
+
+    // --- STAGE 5: TUNNEL (CHAT) ---
+    openTunnel(target) {
+        this.activePeer = target;
+        $('view-tunnel').classList.add('active');
+        $('tnl-name').innerText = target;
+        $('msg-feed').innerHTML = ''; // Clear feed
+        
+        // Listen
+        const channel = [SYS.ID, target].sort().join('__X__');
+        this.gun.get('TITAN_OMEGA_NET').get('streams').get(channel).map().on((msg, id) => {
+            if($(id)) return;
+            this.renderMessage(msg, id);
+        });
+
+        // Bindings
+        $('btn-close-tnl').onclick = () => {
+            $('view-tunnel').classList.remove('active');
+            this.activePeer = null;
+        };
+
+        const send = () => {
+            const txt = $('msg-in').value.trim();
+            if(!txt) return;
+            
+            const payload = {
+                txt: txt,
+                from: SYS.ID,
+                ts: Date.now()
+            };
+            
+            this.gun.get('TITAN_OMEGA_NET').get('streams').get(channel).set(payload);
+            $('msg-in').value = '';
+        };
+
+        $('msg-in').onkeydown = (e) => { if(e.key === 'Enter') send(); };
+    }
+
+    renderMessage(msg, id) {
+        const feed = $('msg-feed');
+        const isMe = msg.from === SYS.ID;
+        
+        const el = document.createElement('div');
+        el.id = id;
+        el.className = `pkt ${isMe ? 'mine' : 'theirs'}`;
+        el.innerHTML = `${msg.txt}`;
+        
+        feed.appendChild(el);
+        feed.scrollTo(0, feed.scrollHeight);
+        
+        if(!isMe) {
+            this.audio.sfxMsg();
+            if(navigator.vibrate) navigator.vibrate(10);
+        }
+    }
+}
+
+// BOOTSTRAP
+window.onload = () => {
+    window.Kernel = new TitanOS();
+};
+
+</script>
+</body>
+</html>
